@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-M Weather — okno szczegółów (popup GTK3 + WebKit2)
+Minoga Weather — okno szczegółów (popup GTK3 + WebKit2)
 Logika dynamicznego skracania doby z zachowaniem minimum 7 wpisów 
 oraz maksymalnym dociąganiem do 6 godzin z dnia następnego.
 Naprawione: Sztywne wysokości wierszy oraz nazwy dni dla każdego wpisu godzinowego.
@@ -14,13 +14,13 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-CACHE_FILE = Path.home() / ".cache" / "m_weather.json"
-CONFIG_FILE = Path.home() / ".config" / "m_weather.json"
+CACHE_FILE = Path.home() / ".cache" / "minoga_weather.json"
+CONFIG_FILE = Path.home() / ".config" / "minoga_weather.json"
 
 CACHE_TTL = 1800
 
-DEFAULT_LAT = 52.068
-DEFAULT_LON = 19.480
+DEFAULT_LAT = 50.2449
+DEFAULT_LON = 19.9002
 
 
 def load_config():
@@ -85,7 +85,7 @@ def fetch_weather():
     try:
         import urllib.request
         
-        headers = {"User-Agent": "MWeatherPopupApp/1.0 (contact: local_user)"}
+        headers = {"User-Agent": "MinogaWeatherPopupApp/1.0 (contact: local_user)"}
 
         # 1. API LOKALIZACYJNE
         url_geo = f"https://nominatim.openstreetmap.org/reverse?lat={LAT}&lon={LON}&format=json&addressdetails=1"
@@ -520,7 +520,7 @@ window.onload = function() {{
 </div>
 <script>
 function changeLocation() {{
-  window.location.href = 'm://change-location';
+  window.location.href = 'minoga://change-location';
 }}
 </script>
 </body>
@@ -647,13 +647,26 @@ def show_popup(html, location_name):
     win.set_default_size(win_w, win_h)
     win.move(pos_x, pos_y)
 
-    def _save_geometry():
-        x, y = win.get_position()
-        w, h = win.get_size()
-        c = load_config()
-        c.update({"win_x": x, "win_y": y, "win_w": w, "win_h": h})
-        save_config(c)
+    _last_geometry = {}
 
+    def _on_configure(widget, event):
+        _last_geometry["x"] = event.x
+        _last_geometry["y"] = event.y
+        _last_geometry["w"] = event.width
+        _last_geometry["h"] = event.height
+
+    def _save_geometry():
+        if _last_geometry:
+            c = load_config()
+            c.update({
+                "win_x": _last_geometry["x"],
+                "win_y": _last_geometry["y"],
+                "win_w": _last_geometry["w"],
+                "win_h": _last_geometry["h"],
+            })
+            save_config(c)
+
+    win.connect("configure-event", _on_configure)
     win.connect("destroy", lambda _: (_save_geometry(), Gtk.main_quit()))
 
     webview = WebKit2.WebView()
@@ -663,7 +676,7 @@ def show_popup(html, location_name):
     def on_decide_policy(wv, decision, decision_type):
         if decision_type == WebKit2.PolicyDecisionType.NAVIGATION_ACTION:
             uri = decision.get_navigation_action().get_request().get_uri()
-            if uri.startswith("m://change-location"):
+            if uri.startswith("minoga://change-location"):
                 decision.ignore()
                 GLib.idle_add(_handle_change_location, wv)
                 return True
