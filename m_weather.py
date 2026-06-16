@@ -153,12 +153,21 @@ def load_or_fetch():
         if CACHE_FILE.exists():
             with open(CACHE_FILE) as f:
                 cached = json.load(f)
-            if time.time() - cached.get("timestamp", 0) < CACHE_TTL:
+            
+            # Sprawdzamy czy dzień zapisu cache jest taki sam jak dzisiejszy dzień
+            cache_time = cached.get("timestamp", 0)
+            cache_date = datetime.fromtimestamp(cache_time).date()
+            current_date = datetime.now().date()
+            
+            # Jeśli jest ten sam dzień i nie minęło 30 minut -> użyj cache
+            if cache_date == current_date and (time.time() - cache_time < CACHE_TTL):
                 d_data = cached.get("data", {})
                 if "daily" in d_data and "moon_phase" in d_data["daily"] and "custom_location_name" in d_data:
                     return d_data
     except Exception:
         pass
+        
+    # W przeciwnym wypadku (minął czas lub nastał nowy dzień) pobierz świeże dane
     data = fetch_weather()
     if data:
         try:
@@ -168,7 +177,6 @@ def load_or_fetch():
         except Exception:
             pass
     return data
-
 
 def parse(data):
     sun_data = {}
